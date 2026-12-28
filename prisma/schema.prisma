@@ -1,0 +1,38 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  nama         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  items        Item[]
+
+  @@map("users")
+}
+
+model Item {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  judul     String
+  kreator   String
+  kategori  String
+  status    String   @default("wishlist")
+  rating    Int?
+  catatan   String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([userId, kategori])
+  @@map("items")
+}
