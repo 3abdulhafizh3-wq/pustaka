@@ -113,34 +113,152 @@
     }, 3200);
   }
 
-  function extractErrorMessage(data, fallback = 'Terjadi kesalahan. Silakan coba lagi.') {
-    if (!data) return fallback;
-    if (Array.isArray(data.message)) return data.message[0] || fallback;
-    if (typeof data.message === 'string' && data.message.trim()) return data.message;
-    return fallback;
+  const STORAGE_KEY = 'pustaka_koleksi_v1';
+
+  function readStore() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { nextId: 1, items: [] };
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.items)) {
+        return { nextId: 1, items: [] };
+      }
+      const maxId = parsed.items.reduce((max, row) => Math.max(max, Number(row.id) || 0), 0);
+      return {
+        nextId: Math.max(Number(parsed.nextId) || 1, maxId + 1),
+        items: parsed.items,
+      };
+    } catch {
+      return { nextId: 1, items: [] };
+    }
   }
 
-  async function api(path, options = {}) {
-    const headers = { ...(options.headers || {}) };
-    if (options.body && !headers['Content-Type']) {
-      headers['Content-Type'] = 'application/json';
+  function writeStore(store) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    } catch {
+      throw new Error('Penyimpanan browser penuh atau tidak tersedia.');
+    }
+  }
+
+  function computeSummary(allItems) {
+    const statusCounts = { baca: 0, selesai: 0, wishlist: 0 };
+    const categorySet = new Set();
+    let ratingSum = 0;
+    let ratedCount = 0;
+
+    for (const item of allItems) {
+      if (statusCounts[item.status] !== undefined) {
+        statusCounts[item.status] += 1;
+      }
+      if (item.kategori) {
+        categorySet.add(item.kategori);
+      }
+      if (typeof item.rating === 'number' && item.rating >= 1 && item.rating <= 5) {
+        ratingSum += item.rating;
+        ratedCount += 1;
+      }
     }
 
-    const res = await fetch(path, {
-      credentials: 'same-origin',
-      ...options,
-      headers,
+    const total = statusCounts.baca + statusCounts.selesai + statusCounts.wishlist;
+    const avgRating = ratedCount > 0 ? Number((ratingSum / ratedCount).toFixed(1)) : null;
+    const categories = Array.from(categorySet).sort((a, b) =>
+      a.localeCompare(b, 'id', { sensitivity: 'base' }),
+    );
+
+    return { total, statusCounts, avgRating, ratedCount, categories };
+  }
+
+  function queryStoreItems(allItems, filters) {
+    const search = (filters.search || '').trim().toLowerCase();
+    const kategori = filters.kategori || '';
+    const status = filters.status || '';
+
+    const filtered = allItems.filter((item) => {
+      if (status && item.status !== status) return false;
+      if (kategori && item.kategori !== kategori) return false;
+      if (search) {
+        const hayJudul = (item.judul || '').toLowerCase();
+        const hayKreator = (item.kreator || '').toLowerCase();
+        if (!hayJudul.includes(search) && !hayKreator.includes(search)) {
+          return false;
+        }
+      }
+      return true;
     });
 
-    const isJson = (res.headers.get('content-type') || '').includes('application/json');
-    const data = isJson ? await res.json() : null;
-
-    if (!res.ok) {
-      const err = new Error(extractErrorMessage(data));
-      err.status = res.status;
-      throw err;
+    const sorted = [...filtered];
+    switch (filters.sort) {
+      case 'terlama':
+        sorted.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '') || a.id - b.id);
+        break;
+      case 'judul_asc':
+        sorted.sort((a, b) => (a.judul || '').localeCompare(b.judul || '', 'id', { sensitivity: 'base' }));
+        break;
+      case 'judul_desc':
+        sorted.sort((a, b) => (b.judul || '').localeCompare(a.judul || '', 'id', { sensitivity: 'base' }));
+        break;
+      case 'rating_desc':
+        sorted.sort((a, b) => {
+          const ra = typeof a.rating === 'number' ? a.rating : -1;
+          const rb = typeof b.rating === 'number' ? b.rating : -1;
+          if (rb !== ra) return rb - ra;
+          return (b.updatedAt || '').localeCompare(a.updatedAt || '') || b.id - a.id;
+        });
+        break;
+      default:
+        sorted.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') || b.id - a.id);
+        break;
     }
-    return data;
+
+    return sorted;
+  }
+
+  function createItemLocal(payload) {
+    const store = readStore();
+    const now = new Date().toISOString();
+    const item = {
+      id: store.nextId++,
+      judul: payload.judul,
+      kreator: payload.kreator,
+      kategori: payload.kategori,
+      status: ['baca', 'selesai', 'wishlist'].includes(payload.status) ? payload.status : 'wishlist',
+      rating: typeof payload.rating === 'number' && payload.rating >= 1 && payload.rating <= 5 ? payload.rating : null,
+      catatan: payload.catatan || null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    store.items.push(item);
+    writeStore(store);
+    return item;
+  }
+
+  function updateItemLocal(id, patch) {
+    const store = readStore();
+    const idx = store.items.findIndex((row) => row.id === id);
+    if (idx === -1) throw new Error('Item tidak ditemukan.');
+    const existing = store.items[idx];
+    const updated = {
+      ...existing,
+      ...(patch.judul !== undefined ? { judul: patch.judul } : {}),
+      ...(patch.kreator !== undefined ? { kreator: patch.kreator } : {}),
+      ...(patch.kategori !== undefined ? { kategori: patch.kategori } : {}),
+      ...(patch.status !== undefined ? { status: patch.status } : {}),
+      ...(patch.rating !== undefined ? { rating: patch.rating } : {}),
+      ...(patch.catatan !== undefined ? { catatan: patch.catatan } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    store.items[idx] = updated;
+    writeStore(store);
+    return updated;
+  }
+
+  function deleteItemLocal(id) {
+    const store = readStore();
+    const idx = store.items.findIndex((row) => row.id === id);
+    if (idx === -1) throw new Error('Item tidak ditemukan.');
+    store.items.splice(idx, 1);
+    writeStore(store);
   }
 
   function showApp() {
@@ -282,30 +400,24 @@
       .join('');
   }
 
-  function buildQueryString() {
-    const params = new URLSearchParams();
-    if (state.filters.search) params.set('search', state.filters.search);
-    if (state.filters.kategori) params.set('kategori', state.filters.kategori);
-    if (state.filters.status) params.set('status', state.filters.status);
-    if (state.filters.sort) params.set('sort', state.filters.sort);
-    const qs = params.toString();
-    return qs ? `?${qs}` : '';
-  }
-
   async function refreshSummary() {
-    const summary = await api('/api/items/summary');
-    state.summary = summary;
+    const { items } = readStore();
+    state.summary = computeSummary(items);
     renderSummary();
   }
 
   async function refreshItems() {
-    const items = await api(`/api/items${buildQueryString()}`);
-    state.items = items;
+    const { items } = readStore();
+    state.items = queryStoreItems(items, state.filters);
     renderItems();
   }
 
   async function refreshAll() {
-    await Promise.all([refreshSummary(), refreshItems()]);
+    const { items } = readStore();
+    state.summary = computeSummary(items);
+    state.items = queryStoreItems(items, state.filters);
+    renderSummary();
+    renderItems();
   }
 
   function renderModalStars() {
@@ -452,16 +564,10 @@
       el.btnSaveItem.disabled = true;
       try {
         if (id) {
-          await api(`/api/items/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          });
+          updateItemLocal(Number(id), payload);
           showToast('Perubahan buku berhasil disimpan.', 'success');
         } else {
-          await api('/api/items', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          });
+          createItemLocal(payload);
           showToast('Buku baru ditambahkan ke koleksi.', 'success');
         }
         closeItemModal();
@@ -479,7 +585,7 @@
       const target = state.deleteTarget;
       el.btnConfirmDelete.disabled = true;
       try {
-        await api(`/api/items/${target.id}`, { method: 'DELETE' });
+        deleteItemLocal(target.id);
         closeDeleteModal();
         await refreshAll();
         showToast(`"${target.judul}" dihapus dari koleksi.`);
@@ -557,10 +663,7 @@
         const clickedRating = Number(target.dataset.rating);
         const nextRating = item.rating === clickedRating ? null : clickedRating;
         try {
-          await api(`/api/items/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify({ rating: nextRating }),
-          });
+          updateItemLocal(id, { rating: nextRating });
           await refreshAll();
           showToast(
             nextRating ? `Rating diperbarui: ${nextRating}/5.` : 'Rating dihapus.',
@@ -578,10 +681,7 @@
       const id = Number(select.dataset.id);
       const nextStatus = select.value;
       try {
-        await api(`/api/items/${id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status: nextStatus }),
-        });
+        updateItemLocal(id, { status: nextStatus });
         await refreshAll();
         showToast(`Status diubah ke ${STATUS_LABELS[nextStatus]}.`, 'success');
       } catch (err) {
@@ -610,15 +710,12 @@
   async function bootstrapSession() {
     showLoading();
     try {
-      // Panggil /api/session lebih dulu agar cookie perangkat dibuat sekali
-      const res = await api('/api/session');
-      state.user = res.user;
       await refreshAll();
       showApp();
     } catch (err) {
       showLoadError(
         err.message ||
-          'Gagal terhubung ke server/database. Periksa koneksi lalu coba lagi.',
+          'Penyimpanan browser tidak tersedia. Coba buka di mode browser normal.',
       );
     }
   }

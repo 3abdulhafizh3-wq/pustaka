@@ -4,7 +4,7 @@ Aplikasi web full-stack untuk mencatat koleksi buku pribadi menggunakan **NestJS
 
 ## Fitur Utama
 
-- **Isolasi Otomatis per Perangkat (Tanpa Login)**: Setiap browser/perangkat otomatis mendapatkan cookie `HttpOnly` bertanda tangan (`pustaka_device`, berlaku 1 tahun) yang terhubung ke baris `users` sendiri — sehingga koleksi buku antar perangkat tidak tercampur tanpa perlu daftar atau masuk.
+- **Penyimpanan Lokal per Perangkat (`localStorage`)**: Antarmuka web langsung jalan tanpa login dan tanpa setup database eksternal — data koleksi otomatis tersimpan terpisah di browser masing-masing perangkat (backend REST API **NestJS + Prisma** tetap tersedia di folder `src/` & `prisma/` jika nanti ingin dihubungkan ke PostgreSQL).
 - **Manajemen Koleksi (`items`)**: Tambah, edit, dan hapus item dengan field `judul`, `kreator`, `kategori`, `status` (`baca` / `selesai` / `wishlist`), `rating` (1–5 bintang), dan `catatan`.
 - **Pencarian Judul & Kreator**: Pencarian real-time dengan debounce (tekan `/` untuk fokus cepat ke kotak pencarian).
 - **Filter & Urutkan**: Filter berdasarkan kategori (dinamis sesuai isi koleksi), tab status baca, dan urutan (terbaru, judul A–Z / Z–A, rating tertinggi, terlama).
