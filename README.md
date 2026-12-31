@@ -1,6 +1,6 @@
 # Pustaka — Katalog Buku / Koleksi Pribadi
 
-Aplikasi web full-stack untuk mencatat koleksi buku pribadi menggunakan **NestJS**, **pnpm**, dan **Prisma** (SQLite).
+Aplikasi web full-stack untuk mencatat koleksi buku pribadi menggunakan **NestJS**, **pnpm**, dan **Prisma** (**PostgreSQL**).
 
 ## Fitur Utama
 
@@ -20,7 +20,7 @@ cp .env.example .env
 # 2. Install dependensi
 pnpm install
 
-# 3. Generate Prisma Client & sinkronkan skema DB SQLite
+# 3. Generate Prisma Client & sinkronkan skema DB PostgreSQL
 pnpm exec prisma generate
 pnpm exec prisma db push
 
@@ -41,12 +41,24 @@ pnpm run build
 pnpm run start:prod
 ```
 
+## Deploy ke Vercel
+
+1. Siapkan database PostgreSQL cloud (misalnya **Neon** dari tab *Storage* di Vercel, atau **Supabase**).
+2. Di **Vercel → Settings → Environment Variables**, tambahkan:
+   - `DATABASE_URL` = connection string PostgreSQL (sertakan `?sslmode=require` bila diminta)
+   - `SESSION_SECRET` = string acak panjang
+   - `NODE_ENV` = `production`
+3. Push skema ke database cloud dari lokal:
+   ```bash
+   DATABASE_URL="postgresql://..." pnpm exec prisma db push
+   ```
+   *(Di PowerShell: `$env:DATABASE_URL="postgresql://..."; pnpm exec prisma db push`)*
+4. Redeploy proyek di Vercel (script `prebuild` otomatis menjalankan `prisma generate` sebelum `nest build`).
+
 ## Struktur Database (`prisma/schema.prisma`)
 
 - `users`: `id`, `nama`, `email`, `password_hash`, `created_at`
 - `items`: `id`, `user_id`, `judul`, `kreator`, `kategori`, `status`, `rating`, `catatan`, `created_at`, `updated_at`
-
-> **Tips**: Proyek ini memakai **SQLite** agar langsung jalan tanpa instalasi server database tambahan. Jika ingin beralih ke PostgreSQL, cukup ubah `provider = "postgresql"` pada `prisma/schema.prisma` dan sesuaikan `DATABASE_URL` di `.env`, lalu jalankan `pnpm prisma migrate dev`.
 
 ## Endpoint API
 

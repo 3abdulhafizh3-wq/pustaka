@@ -1,4 +1,9 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 
 @Injectable()
@@ -6,8 +11,14 @@ export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
-  async onModuleInit() {
-    await this.$connect();
+  private readonly logger = new Logger(PrismaService.name);
+
+  onModuleInit() {
+    if (!process.env.DATABASE_URL) {
+      this.logger.error(
+        'DATABASE_URL belum diatur. Tambahkan environment variable DATABASE_URL (PostgreSQL).',
+      );
+    }
   }
 
   async onModuleDestroy() {

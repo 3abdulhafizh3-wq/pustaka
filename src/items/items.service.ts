@@ -22,8 +22,8 @@ export class ItemsService {
 
     if (query.search) {
       where.OR = [
-        { judul: { contains: query.search } },
-        { kreator: { contains: query.search } },
+        { judul: { contains: query.search, mode: 'insensitive' } },
+        { kreator: { contains: query.search, mode: 'insensitive' } },
       ];
     }
 
@@ -43,7 +43,10 @@ export class ItemsService {
         orderBy = [{ judul: 'desc' }];
         break;
       case 'rating_desc':
-        orderBy = [{ rating: 'desc' }, { updatedAt: 'desc' }];
+        orderBy = [
+          { rating: { sort: 'desc', nulls: 'last' } },
+          { updatedAt: 'desc' },
+        ];
         break;
       default:
         orderBy = [{ updatedAt: 'desc' }, { id: 'desc' }];
