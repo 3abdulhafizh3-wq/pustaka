@@ -4,7 +4,7 @@ Aplikasi web full-stack untuk mencatat koleksi buku pribadi menggunakan **NestJS
 
 ## Fitur Utama
 
-- **Autentikasi Pengguna (`users`)**: Daftar akun baru, masuk, keluar (session cookie `HttpOnly` bertanda tangan HMAC-SHA256 & password di-hash dengan `scrypt`), lengkap dengan tombol ikon mata untuk tampilkan/sembunyikan password.
+- **Isolasi Otomatis per Perangkat (Tanpa Login)**: Setiap browser/perangkat otomatis mendapatkan cookie `HttpOnly` bertanda tangan (`pustaka_device`, berlaku 1 tahun) yang terhubung ke baris `users` sendiri — sehingga koleksi buku antar perangkat tidak tercampur tanpa perlu daftar atau masuk.
 - **Manajemen Koleksi (`items`)**: Tambah, edit, dan hapus item dengan field `judul`, `kreator`, `kategori`, `status` (`baca` / `selesai` / `wishlist`), `rating` (1–5 bintang), dan `catatan`.
 - **Pencarian Judul & Kreator**: Pencarian real-time dengan debounce (tekan `/` untuk fokus cepat ke kotak pencarian).
 - **Filter & Urutkan**: Filter berdasarkan kategori (dinamis sesuai isi koleksi), tab status baca, dan urutan (terbaru, judul A–Z / Z–A, rating tertinggi, terlama).
@@ -64,10 +64,7 @@ pnpm run start:prod
 
 | Method | Path | Keterangan |
 | --- | --- | --- |
-| `POST` | `/api/auth/register` | Daftar akun baru |
-| `POST` | `/api/auth/login` | Masuk & set session cookie |
-| `POST` | `/api/auth/logout` | Keluar |
-| `GET` | `/api/auth/me` | Profil user aktif |
+| `GET` | `/api/session` | Inisialisasi / ambil sesi perangkat (otomatis buat cookie `pustaka_device` bila belum ada) |
 | `GET` | `/api/items` | Daftar item (`?search=&kategori=&status=&sort=`) |
 | `GET` | `/api/items/summary` | Ringkasan jumlah status, rata-rata rating, dan daftar kategori |
 | `GET` | `/api/items/:id` | Detail satu item |

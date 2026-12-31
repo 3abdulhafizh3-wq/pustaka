@@ -1,13 +1,14 @@
+import type { CookieOptions } from 'express';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export interface SessionPayload {
+export interface DevicePayload {
   sub: number;
   email: string;
   exp: number;
 }
 
-export const SESSION_COOKIE_NAME = 'katalog_session';
-export const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 hari
+export const DEVICE_COOKIE_NAME = 'pustaka_device';
+export const DEVICE_TTL_MS = 1000 * 60 * 60 * 24 * 365; // 1 tahun
 
 function getSecret(): string {
   return (
@@ -16,11 +17,21 @@ function getSecret(): string {
   );
 }
 
-export function createSessionToken(userId: number, email: string): string {
-  const payload: SessionPayload = {
+export function getDeviceCookieOptions(): CookieOptions {
+  return {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: DEVICE_TTL_MS,
+  };
+}
+
+export function createDeviceToken(userId: number, email: string): string {
+  const payload: DevicePayload = {
     sub: userId,
     email,
-    exp: Date.now() + SESSION_TTL_MS,
+    exp: Date.now() + DEVICE_TTL_MS,
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString(
     'base64url',
@@ -31,7 +42,7 @@ export function createSessionToken(userId: number, email: string): string {
   return `${encoded}.${sig}`;
 }
 
-export function verifySessionToken(token: string): SessionPayload | null {
+export function verifyDeviceToken(token: string): DevicePayload | null {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
@@ -51,7 +62,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
   try {
     const payload = JSON.parse(
       Buffer.from(encoded, 'base64url').toString('utf8'),
-    ) as SessionPayload;
+    ) as DevicePayload;
     if (
       typeof payload.sub !== 'number' ||
       typeof payload.exp !== 'number' ||

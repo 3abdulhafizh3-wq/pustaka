@@ -88,8 +88,15 @@ body {
   align-items: center;
   justify-content: center;
   gap: 14px;
+  padding: 24px;
+  text-align: center;
   color: var(--ink-secondary);
   font-size: 0.95rem;
+}
+
+.loading-error {
+  color: var(--danger);
+  max-width: 42ch;
 }
 
 .loading-spinner {
@@ -496,7 +503,27 @@ textarea {
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+}
+
+.device-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.device-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
 }
 
 .user-menu {
@@ -1177,12 +1204,8 @@ textarea {
     grid-template-columns: 1fr;
   }
 
-  .user-name {
+  .device-pill {
     display: none;
-  }
-
-  .user-menu {
-    padding-left: 10px;
   }
 
   .select-wrap,

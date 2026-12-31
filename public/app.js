@@ -36,25 +36,11 @@
 
   const el = {
     loadingScreen: document.getElementById('loading-screen'),
-    authView: document.getElementById('auth-view'),
+    loadingSpinner: document.getElementById('loading-spinner'),
+    loadingMessage: document.getElementById('loading-message'),
+    btnRetryLoad: document.getElementById('btn-retry-load'),
     appView: document.getElementById('app-view'),
 
-    tabLogin: document.getElementById('tab-login'),
-    tabRegister: document.getElementById('tab-register'),
-    authError: document.getElementById('auth-error'),
-    loginForm: document.getElementById('login-form'),
-    loginEmail: document.getElementById('login-email'),
-    loginPassword: document.getElementById('login-password'),
-    loginSubmit: document.getElementById('login-submit'),
-    registerForm: document.getElementById('register-form'),
-    registerNama: document.getElementById('register-nama'),
-    registerEmail: document.getElementById('register-email'),
-    registerPassword: document.getElementById('register-password'),
-    registerSubmit: document.getElementById('register-submit'),
-
-    userAvatar: document.getElementById('user-avatar'),
-    userName: document.getElementById('user-name'),
-    btnLogout: document.getElementById('btn-logout'),
     btnAddItem: document.getElementById('btn-add-item'),
 
     statTotal: document.getElementById('stat-total'),
@@ -157,51 +143,25 @@
     return data;
   }
 
-  function setPasswordVisibility(btn, visible) {
-    const input = document.getElementById(btn.dataset.target);
-    if (!input) return;
-    input.type = visible ? 'text' : 'password';
-    btn.setAttribute('aria-pressed', String(visible));
-    const label = visible ? 'Sembunyikan password' : 'Tampilkan password';
-    btn.setAttribute('aria-label', label);
-    btn.setAttribute('title', label);
-    btn.querySelector('.icon-eye')?.classList.toggle('hidden', visible);
-    btn.querySelector('.icon-eye-off')?.classList.toggle('hidden', !visible);
-  }
-
-  function resetPasswordToggles() {
-    document.querySelectorAll('.password-toggle').forEach((btn) => {
-      setPasswordVisibility(btn, false);
-    });
-  }
-
-  function setAuthMode(mode) {
-    const isLogin = mode === 'login';
-    el.tabLogin.classList.toggle('active', isLogin);
-    el.tabLogin.setAttribute('aria-selected', String(isLogin));
-    el.tabRegister.classList.toggle('active', !isLogin);
-    el.tabRegister.setAttribute('aria-selected', String(!isLogin));
-    el.loginForm.classList.toggle('hidden', !isLogin);
-    el.registerForm.classList.toggle('hidden', isLogin);
-    el.authError.classList.add('hidden');
-    resetPasswordToggles();
-  }
-
-  function showAuthError(msg) {
-    el.authError.textContent = msg;
-    el.authError.classList.remove('hidden');
-  }
-
-  function showView(view) {
+  function showApp() {
     el.loadingScreen.classList.add('hidden');
-    el.authView.classList.toggle('hidden', view !== 'auth');
-    el.appView.classList.toggle('hidden', view !== 'app');
+    el.appView.classList.remove('hidden');
   }
 
-  function renderUser() {
-    if (!state.user) return;
-    el.userName.textContent = state.user.nama;
-    el.userAvatar.textContent = (state.user.nama || 'P').trim().charAt(0).toUpperCase();
+  function showLoadError(message) {
+    el.loadingSpinner.classList.add('hidden');
+    el.loadingMessage.textContent = message;
+    el.loadingMessage.classList.add('loading-error');
+    el.btnRetryLoad.classList.remove('hidden');
+  }
+
+  function showLoading() {
+    el.loadingSpinner.classList.remove('hidden');
+    el.loadingMessage.textContent = 'Memuat katalog pustaka...';
+    el.loadingMessage.classList.remove('loading-error');
+    el.btnRetryLoad.classList.add('hidden');
+    el.loadingScreen.classList.remove('hidden');
+    el.appView.classList.add('hidden');
   }
 
   function renderSummary() {
@@ -430,78 +390,8 @@
   }
 
   function bindEvents() {
-    el.tabLogin.addEventListener('click', () => setAuthMode('login'));
-    el.tabRegister.addEventListener('click', () => setAuthMode('register'));
-
-    document.querySelectorAll('.password-toggle').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const input = document.getElementById(btn.dataset.target);
-        if (!input) return;
-        setPasswordVisibility(btn, input.type === 'password');
-      });
-    });
-
-    el.loginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      el.authError.classList.add('hidden');
-      el.loginSubmit.disabled = true;
-      try {
-        const res = await api('/api/auth/login', {
-          method: 'POST',
-          body: JSON.stringify({
-            email: el.loginEmail.value.trim(),
-            password: el.loginPassword.value,
-          }),
-        });
-        state.user = res.user;
-        renderUser();
-        showView('app');
-        await refreshAll();
-        showToast(`Selamat datang kembali, ${state.user.nama}!`, 'success');
-      } catch (err) {
-        showAuthError(err.message);
-      } finally {
-        el.loginSubmit.disabled = false;
-      }
-    });
-
-    el.registerForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      el.authError.classList.add('hidden');
-      el.registerSubmit.disabled = true;
-      try {
-        const res = await api('/api/auth/register', {
-          method: 'POST',
-          body: JSON.stringify({
-            nama: el.registerNama.value.trim(),
-            email: el.registerEmail.value.trim(),
-            password: el.registerPassword.value,
-          }),
-        });
-        state.user = res.user;
-        renderUser();
-        showView('app');
-        await refreshAll();
-        showToast('Akun berhasil dibuat. Selamat membangun katalog!', 'success');
-      } catch (err) {
-        showAuthError(err.message);
-      } finally {
-        el.registerSubmit.disabled = false;
-      }
-    });
-
-    el.btnLogout.addEventListener('click', async () => {
-      try {
-        await api('/api/auth/logout', { method: 'POST' });
-      } catch {
-        // ignore network hiccup on logout
-      }
-      state.user = null;
-      state.items = [];
-      resetFiltersStateOnly();
-      showView('auth');
-      setAuthMode('login');
-      showToast('Anda telah keluar.');
+    el.btnRetryLoad.addEventListener('click', () => {
+      bootstrapSession();
     });
 
     el.btnAddItem.addEventListener('click', () => openItemModal(null));
@@ -717,34 +607,25 @@
     });
   }
 
-  function resetFiltersStateOnly() {
-    state.filters = {
-      search: '',
-      kategori: '',
-      status: '',
-      sort: 'terbaru',
-    };
-    el.searchInput.value = '';
-    el.filterCategory.value = '';
-    el.filterSort.value = 'terbaru';
-    el.statusTabs.querySelectorAll('.status-tab').forEach((btn) => {
-      const active = btn.dataset.status === '';
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', String(active));
-    });
+  async function bootstrapSession() {
+    showLoading();
+    try {
+      // Panggil /api/session lebih dulu agar cookie perangkat dibuat sekali
+      const res = await api('/api/session');
+      state.user = res.user;
+      await refreshAll();
+      showApp();
+    } catch (err) {
+      showLoadError(
+        err.message ||
+          'Gagal terhubung ke server/database. Periksa koneksi lalu coba lagi.',
+      );
+    }
   }
 
-  async function init() {
+  function init() {
     bindEvents();
-    try {
-      const res = await api('/api/auth/me');
-      state.user = res.user;
-      renderUser();
-      showView('app');
-      await refreshAll();
-    } catch {
-      showView('auth');
-    }
+    bootstrapSession();
   }
 
   init();
